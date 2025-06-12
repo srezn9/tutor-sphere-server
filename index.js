@@ -36,6 +36,13 @@ async function run() {
         const cursor = tutorsCollection.find();
         const result = await cursor.toArray();
         res.send(result);
+    });
+    app.post('/tutors', async (req, res)=>{
+      const newTutor = req.body;
+      console.log(newTutor);
+      const result = await tutorsCollection.insertOne(newTutor);
+      res.send(result);
+
     })
 
     // Send a ping to confirm a successful connection
