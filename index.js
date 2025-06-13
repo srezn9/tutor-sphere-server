@@ -81,16 +81,61 @@ async function run() {
       res.send(result);
     });
 
+    // update and delete operation
+    app.patch("/tutors/:id", async (req, res) => {
+      const { id } = req.params;
+      const updatedFields = req.body;
+      const result = await tutorsCollection.updateOne(
+        { _id: new ObjectId(id) },
+        { $set: updatedFields }
+      );
+      res.send(result);
+    });
+
+    app.delete("/tutors/:id", async (req, res) => {
+      const { id } = req.params;
+      const result = await tutorsCollection.deleteOne({
+        _id: new ObjectId(id),
+      });
+      res.send(result);
+    });
+
+    // booking
+
     app.get("/bookings", async (req, res) => {
       const { email } = req.query;
-      if (!email) return res.send([]); 
+      if (!email) return res.send([]);
 
       const bookings = await db
         .collection("bookings")
         .find({ email: email })
         .toArray();
 
-      res.send(bookings);
+      // Now, enrich each booking with actual tutor data
+      const tutorsCollection = db.collection("tutors");
+
+      const enrichedBookings = await Promise.all(
+        bookings.map(async (booking) => {
+          const tutor = await tutorsCollection.findOne({
+            _id: new ObjectId(booking.tutorId),
+          });
+
+          if (!tutor) return null;
+
+          return {
+            ...booking,
+            name: tutor.name,
+            image: tutor.image,
+            language: tutor.language,
+            price: tutor.price,
+            review: tutor.review || 0,
+          };
+        })
+      );
+
+      // Remove any nulls (if tutor wasn't found)
+      const filtered = enrichedBookings.filter(Boolean);
+      res.send(filtered);
     });
 
     app.post("/bookings", async (req, res) => {
@@ -98,6 +143,10 @@ async function run() {
       const result = await db.collection("bookings").insertOne(booking);
       res.send(result);
     });
+
+    // stat
+
+    
 
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
