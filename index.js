@@ -15,7 +15,7 @@ const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster
 const client = new MongoClient(uri, {
   serverApi: {
     version: ServerApiVersion.v1,
-    strict: false, 
+    strict: false,
     deprecationErrors: true,
   },
 });
@@ -73,8 +73,12 @@ async function run() {
 
     // my tutorials
     app.get("/tutors", async (req, res) => {
-      const email = req.query.email;
-      const query = email ? { email } : {};
+      const { email, language } = req.query;
+
+      const query = {};
+      if (email) query.email = email;
+      if (language) query.language = { $regex: language, $options: "i" }; 
+
       const result = await tutorsCollection.find(query).toArray();
       res.send(result);
     });
