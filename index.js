@@ -15,7 +15,7 @@ const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster
 const client = new MongoClient(uri, {
   serverApi: {
     version: ServerApiVersion.v1,
-    strict: true,
+    strict: false, 
     deprecationErrors: true,
   },
 });
@@ -27,8 +27,6 @@ async function run() {
 
     const db = client.db("tutorDB");
     const tutorsCollection = db.collection("tutors");
-
-    console.log("Before defining /tutors route");
 
     //   tutors api
     // app.get("/tutors", async (req, res) => {
@@ -111,7 +109,7 @@ async function run() {
         .find({ email: email })
         .toArray();
 
-      // Now, enrich each booking with actual tutor data
+      // each booking with actual tutor data
       const tutorsCollection = db.collection("tutors");
 
       const enrichedBookings = await Promise.all(
@@ -133,7 +131,7 @@ async function run() {
         })
       );
 
-      // Remove any nulls (if tutor wasn't found)
+      // remove nulls (if tutor wasn't found)
       const filtered = enrichedBookings.filter(Boolean);
       res.send(filtered);
     });
@@ -144,9 +142,51 @@ async function run() {
       res.send(result);
     });
 
-    // stat
+    // stat users
 
-    
+    app.post("/users", async (req, res) => {
+      const user = req.body;
+      const existing = await db
+        .collection("users")
+        .findOne({ email: user.email });
+
+      if (existing) {
+        return res.send({ message: "User already exists" });
+      }
+
+      const result = await db.collection("users").insertOne(user);
+      res.send({ message: "User created", result });
+    });
+
+    app.get("/stats", async (req, res) => {
+      try {
+        const tutorCount = await db
+          .collection("tutors")
+          .estimatedDocumentCount();
+
+        const reviewCountAgg = await db
+          .collection("tutors")
+          .aggregate([{ $group: { _id: null, total: { $sum: "$review" } } }])
+          .toArray();
+        const reviewCount = reviewCountAgg[0]?.total || 0;
+
+        const languageCount = await db
+          .collection("tutors")
+          .distinct("language");
+
+        const userCount = await db.collection("users").estimatedDocumentCount();
+
+        res.send({
+          tutors: tutorCount,
+          reviews: reviewCount,
+          languages: languageCount.length,
+          users: userCount,
+        });
+      } catch (error) {
+        console.error("Error in /stats:", error.message);
+        res.status(500).send({ error: error.message });
+      }
+    });
 
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
