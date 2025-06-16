@@ -29,16 +29,11 @@ async function run() {
     const db = client.db("tutorDB");
     const tutorsCollection = db.collection("tutors");
 
-    //   tutors api
-    // app.get("/tutors", async (req, res) => {
-    //   console.log("GET /tutors hit");
-    //   const cursor = tutorsCollection.find();
-    //   const result = await cursor.toArray();
-    //   res.send(result);
-    // });
+
+
     app.post("/tutors", async (req, res) => {
       const newTutor = req.body;
-      console.log(newTutor);
+      // console.log(newTutor);
       const result = await tutorsCollection.insertOne(newTutor);
       res.send(result);
     });
@@ -53,7 +48,7 @@ async function run() {
       res.send(tutor);
     });
 
-    // Review increment endpoint
+    // review increment endpoint
     app.patch("/tutors/:id/review", async (req, res) => {
       const { id } = req.params;
 
@@ -188,7 +183,7 @@ async function run() {
           users: userCount,
         });
       } catch (error) {
-        console.error("Error in /stats:", error.message);
+        // console.error("Error in /stats:", error.message);
         res.status(500).send({ error: error.message });
       }
     });
