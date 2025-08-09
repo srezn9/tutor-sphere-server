@@ -6,7 +6,7 @@ const port = process.env.PORT || 3000;
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 
 
-// middleware
+// middlewaree
 app.use(cors());
 app.use(express.json());
 
