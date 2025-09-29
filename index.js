@@ -5,7 +5,6 @@ const app = express();
 const port = process.env.PORT || 3000;
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 
-
 // middleware
 app.use(cors());
 app.use(express.json());
@@ -28,8 +27,7 @@ async function run() {
 
     const db = client.db("tutorDB");
     const tutorsCollection = db.collection("tutors");
-
-
+    const favoritesCollection = db.collection("favorites");
 
     app.post("/tutors", async (req, res) => {
       const newTutor = req.body;
@@ -73,7 +71,7 @@ async function run() {
 
       const query = {};
       if (email) query.email = email;
-      if (language) query.language = { $regex: language, $options: "i" }; 
+      if (language) query.language = { $regex: language, $options: "i" };
 
       const result = await tutorsCollection.find(query).toArray();
       res.send(result);
@@ -140,6 +138,73 @@ async function run() {
       const booking = req.body;
       const result = await db.collection("bookings").insertOne(booking);
       res.send(result);
+    });
+
+    // add favorites
+
+    // Save tutor as favorite
+    app.post("/favorites", async (req, res) => {
+      const { userEmail, tutorId } = req.body;
+
+      if (!userEmail || !tutorId) {
+        return res
+          .status(400)
+          .send({ message: "Missing userEmail or tutorId" });
+      }
+
+      // Check if tutor already saved
+      const existing = await favoritesCollection.findOne({
+        userEmail,
+        tutorId,
+      });
+      if (existing) {
+        return res.send({ success: false, message: "Tutor already saved." });
+      }
+
+      const favorite = {
+        userEmail,
+        tutorId,
+        createdAt: new Date(),
+      };
+
+      const result = await favoritesCollection.insertOne(favorite);
+      res.send({ success: true, message: "Tutor saved!", result });
+    });
+
+    // Get all favorite tutors for a user
+    app.get("/favorites", async (req, res) => {
+      const { email } = req.query;
+      if (!email) return res.send([]);
+
+      const favorites = await favoritesCollection
+        .find({ userEmail: email })
+        .toArray();
+
+      // fetch tutor details for each saved tutor
+      const tutorIds = favorites.map((fav) => new ObjectId(fav.tutorId));
+      const tutors = await db
+        .collection("tutors")
+        .find({ _id: { $in: tutorIds } })
+        .toArray();
+
+      res.send(tutors);
+    });
+
+    // Remove tutor from favorites (unsave)
+    app.delete("/favorites", async (req, res) => {
+      const { userEmail, tutorId } = req.body;
+
+      if (!userEmail || !tutorId) {
+        return res
+          .status(400)
+          .send({ message: "Missing userEmail or tutorId" });
+      }
+
+      const result = await favoritesCollection.deleteOne({
+        userEmail,
+        tutorId,
+      });
+      res.send({ success: true, message: "Tutor unsaved.", result });
     });
 
     // stat users
